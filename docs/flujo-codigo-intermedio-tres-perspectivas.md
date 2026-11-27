@@ -10,6 +10,8 @@ Esta guía explica la implementación actual de SharpC: cómo pasa del texto fue
 
 Referencia detallada de las instrucciones: [Contrato de código intermedio](plan-codigo-intermedio.md). Esta guía explica el recorrido; el contrato especifica el significado de cada operación.
 
+El paso siguiente está explicado en [Optimización en SharpC: tres perspectivas](flujo-optimizacion-tres-perspectivas.md).
+
 ## Ejemplo común
 
 Usaremos este programa en las tres explicaciones:

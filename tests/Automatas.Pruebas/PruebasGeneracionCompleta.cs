@@ -19,6 +19,12 @@ internal static partial class Program
                 var observada = new MaquinaPrueba(resultado, analisis.TablaAmbitos).Ejecutar();
                 Requerir(observada.SequenceEqual(salida), "Salida distinta: " + string.Join(" / ", observada));
                 ComprobarEquivalenciaRepresentaciones(resultado, analisis.TablaAmbitos, salida);
+                var optimizado = new OptimizadorCodigoIntermedio().Optimizar(resultado).Optimizado;
+                ValidarEnlaces(optimizado);
+                var salidaOptimizada = new MaquinaPrueba(optimizado, analisis.TablaAmbitos).Ejecutar();
+                Requerir(salidaOptimizada.SequenceEqual(observada),
+                    "La optimización cambió la salida: " + string.Join(" / ", salidaOptimizada));
+                ComprobarEquivalenciaRepresentaciones(optimizado, analisis.TablaAmbitos, salida);
             }));
         }
         Ejecutable("G01 Todos los tipos y concatenación",
@@ -299,11 +305,13 @@ internal static partial class Program
         private readonly TablaAmbitos tabla;
         private readonly Dictionary<string, int> etiquetas;
         private readonly Dictionary<Simbolo, int> funciones;
+        private readonly Queue<object> entradas;
         private readonly List<string> salida = new List<string>();
         private int pasos;
-        public MaquinaPrueba(ResultadoCodigoIntermedio r, TablaAmbitos tabla)
+        public MaquinaPrueba(ResultadoCodigoIntermedio r, TablaAmbitos tabla, IEnumerable<object> entradas = null)
         {
             codigo = r.Instrucciones; this.tabla = tabla;
+            this.entradas = new Queue<object>(entradas ?? Enumerable.Empty<object>());
             etiquetas = codigo.Select((q, i) => (q, i)).Where(x => x.q.Operacion == "ETIQUETA")
                 .ToDictionary(x => x.q.Destino.Texto, x => x.i);
             funciones = codigo.Select((q, i) => (q, i)).Where(x => x.q.Operacion == "FUNCION")
@@ -360,6 +368,7 @@ internal static partial class Program
                 if (q.Operacion == "RETORNO") return q.Fuente1 == null ? null : Leer(q.Fuente1, marco);
                 if (q.Operacion == "FIN_FUNCION") throw new Exception("Retorno faltante.");
                 if (q.Operacion == "IMP") { salida.Add(Texto(Leer(q.Fuente1, marco))); continue; }
+                if (q.Operacion == "LEER") { Guardar(q.Destino, entradas.Dequeue(), marco); continue; }
                 object a = Leer(q.Fuente1, marco), b = q.Fuente2 == null ? null : Leer(q.Fuente2, marco), valorOp;
                 switch (q.Operacion)
                 {

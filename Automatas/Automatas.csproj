@@ -98,6 +98,10 @@
     <Compile Include="CatalogoTipos.cs" />
     <Compile Include="OperadoresExpresion.cs" />
     <Compile Include="Cuadruplo.cs" />
+    <Compile Include="OptimizadorCodigoIntermedio.cs" />
+    <Compile Include="FlujoOptimizacion.cs" />
+    <Compile Include="MirillaIntermedia.cs" />
+    <Compile Include="InvariantesDeCiclo.cs" />
     <Compile Include="ExpresionIntermedia.cs" />
     <Compile Include="RepresentacionesIntermedias.cs" />
     <Compile Include="GeneradorTriplos.cs" />

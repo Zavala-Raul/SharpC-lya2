@@ -110,4 +110,32 @@ namespace Automatas
         internal static bool Binario(string op) => new[]
             { "+", "-", "*", "/", "^", "==", "<>", "<", ">", "<=", ">=", "&&", "||" }.Contains(op);
     }
+
+    internal sealed class MetricasCodigoIntermedio
+    {
+        public MetricasCodigoIntermedio(ResultadoCodigoIntermedio ir, ResultadoRepresentaciones vistas)
+        {
+            Cuadruplos = ir.Instrucciones.Count;
+            Operaciones = ir.Instrucciones.Count(q => ConstructorRepresentaciones.Binario(q.Operacion) || q.Operacion == "!");
+            Temporales = ir.Instrucciones.SelectMany(q => new[] { q.Destino, q.Fuente1, q.Fuente2 })
+                .Where(o => o?.EsTemporal == true).Distinct().Count();
+            InstruccionesP = vistas.CodigoP.Count;
+            int altura = 0;
+            foreach (var i in vistas.CodigoP)
+            {
+                if (i.Operacion == "load") Cargas++;
+                if (i.Operacion == "store") Almacenamientos++;
+                altura += i.CambioPila;
+                AlturaMaxima = Math.Max(AlturaMaxima, altura);
+            }
+        }
+
+        public int Cuadruplos { get; }
+        public int Operaciones { get; }
+        public int Temporales { get; }
+        public int InstruccionesP { get; }
+        public int Cargas { get; }
+        public int Almacenamientos { get; }
+        public int AlturaMaxima { get; }
+    }
 }

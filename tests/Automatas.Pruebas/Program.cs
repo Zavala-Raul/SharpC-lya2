@@ -47,6 +47,7 @@ internal static partial class Program
         ambitos.AddRange(CrearCasosGeneracionCompleta());
         ambitos.AddRange(CrearCasosRetornoGarantizado());
         ambitos.AddRange(CrearCasosRepresentaciones());
+        ambitos.AddRange(CrearCasosOptimizacion());
         foreach (var (nombre, accion) in ambitos)
         {
             try

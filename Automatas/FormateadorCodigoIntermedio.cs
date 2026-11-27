@@ -23,10 +23,10 @@ namespace Automatas
             operando.Simbolo != null && nombresRepetidos.Contains(operando.Simbolo.Nombre)
                 ? operando.Texto + "#" + operando.Simbolo.Numero : operando.Texto;
 
-        public string ComoTexto()
+        public string ComoTexto(IReadOnlyList<Cuadruplo> version = null)
         {
             var texto = new StringBuilder();
-            foreach (var q in instrucciones)
+            foreach (var q in version ?? instrucciones)
             {
                 if (q.FuncionContenedora != null && q.Operacion != "FUNCION" &&
                     q.Operacion != "FIN_FUNCION" && q.Operacion != "ETIQUETA") texto.Append("    ");
@@ -39,7 +39,7 @@ namespace Automatas
             return texto.ToString();
         }
 
-        private string Instruccion(Cuadruplo q)
+        public string Instruccion(Cuadruplo q)
         {
             string d = Operando(q.Destino), a = Operando(q.Fuente1), b = Operando(q.Fuente2);
             switch (q.Operacion)

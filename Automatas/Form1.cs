@@ -33,9 +33,16 @@ namespace Automatas
         private List<Funcion> tablaFunciones = new List<Funcion>();
         private Dictionary<string, int> identificadoresLexicos = new Dictionary<string, int>();
 
+        private readonly ComboBox selectorIntermedio = new ComboBox();
+        private readonly Label resumenOptimizacion = new Label();
+        private readonly DataGridView dgvOptimizacion = new DataGridView();
+        private ResultadoOptimizacion comparacionIntermedio;
+        private ResultadoRepresentaciones vistasOriginal, vistasOptimizado;
+
         public Form1()
         {
             InitializeComponent();
+            InicializarComparacionIntermedio();
             foreach (DataGridView tabla in new[] { dgvTriplos, dgvNotaciones })
                 foreach (DataGridViewColumn columna in tabla.Columns)
                 {
@@ -140,29 +147,119 @@ namespace Automatas
 
         private void LimpiarCodigoIntermedio(string estado)
         {
-            dgvCuadruplos.Rows.Clear();
+            comparacionIntermedio = null;
+            vistasOriginal = vistasOptimizado = null;
+            selectorIntermedio.SelectedIndex = 0;
+            selectorIntermedio.Enabled = false;
+            resumenOptimizacion.Text = estado;
+            dgvOptimizacion.Rows.Clear();
+            LimpiarVistasIntermedio();
             dgvErroresGeneracion.Rows.Clear();
+            dgvErroresGeneracion.Visible = false;
+        }
+
+        private void LimpiarVistasIntermedio()
+        {
+            dgvCuadruplos.Rows.Clear();
             txtCodigoIntermedio.Clear();
             dgvTriplos.Rows.Clear();
             txtCodigoP.Clear();
             dgvNotaciones.Rows.Clear();
-            dgvErroresGeneracion.Visible = false;
         }
 
         private void MostrarCodigoIntermedio(ResultadoCodigoIntermedio resultado)
         {
             LimpiarCodigoIntermedio("");
-            var vistas = ConstructorRepresentaciones.Construir(resultado);
-            if (vistas.Errores.Count != 0)
+            var original = ConstructorRepresentaciones.Construir(resultado);
+            if (MostrarErroresGeneracion(original)) return;
+            var comparacion = new OptimizadorCodigoIntermedio().Optimizar(resultado);
+            var optimizado = ConstructorRepresentaciones.Construir(comparacion.Optimizado);
+            if (MostrarErroresGeneracion(optimizado)) return;
+
+            comparacionIntermedio = comparacion;
+            vistasOriginal = original;
+            vistasOptimizado = optimizado;
+            selectorIntermedio.Enabled = true;
+            MostrarReporteOptimizacion();
+            MostrarVersionIntermedio();
+        }
+
+        private bool MostrarErroresGeneracion(ResultadoRepresentaciones vistas)
+        {
+            if (vistas.Errores.Count == 0) return false;
+            foreach (var error in vistas.Errores)
+                dgvErroresGeneracion.Rows.Add(error.Linea, error.Mensaje);
+            dgvErroresGeneracion.Visible = true;
+            return true;
+        }
+
+        private void InicializarComparacionIntermedio()
+        {
+            var panel = new Panel { Dock = DockStyle.Fill, Padding = new Padding(4) };
+            selectorIntermedio.Name = "selectorIntermedio";
+            selectorIntermedio.DropDownStyle = ComboBoxStyle.DropDownList;
+            selectorIntermedio.Items.AddRange(new object[] { "Original", "Optimizado" });
+            selectorIntermedio.SelectedIndex = 0;
+            selectorIntermedio.Enabled = false;
+            selectorIntermedio.Dock = DockStyle.Top;
+            selectorIntermedio.SelectedIndexChanged += (sender, e) => MostrarVersionIntermedio();
+            resumenOptimizacion.Dock = DockStyle.Fill;
+            resumenOptimizacion.Text = "Analiza el código para comparar las dos versiones.";
+            panel.Controls.Add(resumenOptimizacion);
+            panel.Controls.Add(selectorIntermedio);
+            panelCodigoIntermedio.Controls.Add(panel);
+            panel.BringToFront();
+
+            var pagina = new TabPage("Reporte de optimización");
+            dgvOptimizacion.Name = "dgvOptimizacion";
+            dgvOptimizacion.Dock = DockStyle.Fill;
+            dgvOptimizacion.ReadOnly = true;
+            dgvOptimizacion.AllowUserToAddRows = false;
+            dgvOptimizacion.AllowUserToDeleteRows = false;
+            dgvOptimizacion.RowHeadersVisible = false;
+            dgvOptimizacion.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            dgvOptimizacion.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells;
+            dgvOptimizacion.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
+            dgvOptimizacion.Columns.Add("linea", "Línea");
+            dgvOptimizacion.Columns[0].FillWeight = 25;
+            dgvOptimizacion.Columns.Add("reglas", "Reglas aplicadas");
+            dgvOptimizacion.Columns.Add("antes", "Original");
+            dgvOptimizacion.Columns.Add("despues", "Optimizado");
+            foreach (DataGridViewColumn columna in dgvOptimizacion.Columns)
+                columna.SortMode = DataGridViewColumnSortMode.NotSortable;
+            pagina.Controls.Add(dgvOptimizacion);
+            tabVistasIntermedio.TabPages.Add(pagina);
+        }
+
+        private void MostrarReporteOptimizacion()
+        {
+            var comparacion = comparacionIntermedio;
+            var a = new MetricasCodigoIntermedio(comparacion.Original, vistasOriginal);
+            var b = new MetricasCodigoIntermedio(comparacion.Optimizado, vistasOptimizado);
+            resumenOptimizacion.Text = $"Costo estático (Original → Optimizado): cuádruplos {a.Cuadruplos} → {b.Cuadruplos}, " +
+                $"operaciones {a.Operaciones} → {b.Operaciones}, temporales {a.Temporales} → {b.Temporales}.\n" +
+                $"Código P: instrucciones {a.InstruccionesP} → {b.InstruccionesP}, cargas {a.Cargas} → {b.Cargas}, " +
+                $"almacenamientos {a.Almacenamientos} → {b.Almacenamientos}, altura máxima {a.AlturaMaxima} → {b.AlturaMaxima}.";
+            var formato = new FormateadorCodigoIntermedio(comparacion.Original.Instrucciones);
+            if (comparacion.Cambios.Count == 0) dgvOptimizacion.Rows.Add("—", "Sin cambios", "—", "—");
+            foreach (var cambio in comparacion.Cambios)
             {
-                foreach (var error in vistas.Errores)
-                    dgvErroresGeneracion.Rows.Add(error.Linea, error.Mensaje);
-                dgvErroresGeneracion.Visible = true;
-                return;
+                dgvOptimizacion.Rows.Add(cambio.Antes.Linea, string.Join("; ", cambio.Reglas),
+                    formato.Instruccion(cambio.Antes),
+                    cambio.Despues == null ? "Eliminado" : formato.Instruccion(cambio.Despues));
             }
-            var formato = new FormateadorCodigoIntermedio(resultado.Instrucciones);
+        }
+
+        private void MostrarVersionIntermedio()
+        {
+            if (comparacionIntermedio == null) return;
+            bool optimizado = selectorIntermedio.SelectedIndex == 1;
+            var resultado = optimizado ? comparacionIntermedio.Optimizado : comparacionIntermedio.Original;
+            var vistas = optimizado ? vistasOptimizado : vistasOriginal;
+            LimpiarVistasIntermedio();
+            var formato = new FormateadorCodigoIntermedio(comparacionIntermedio.Original.Instrucciones);
             // Todas las conversiones se preparan antes de llenar cualquier control.
-            string codigo = formato.ComoTexto();
+            string codigo = formato.ComoTexto(resultado.Instrucciones);
             string codigoP = ConstructorRepresentaciones.TextoP(vistas.CodigoP, formato);
             txtCodigoIntermedio.Text = codigo;
             txtCodigoP.Text = codigoP;

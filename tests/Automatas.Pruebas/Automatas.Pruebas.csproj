@@ -18,6 +18,10 @@
     <Compile Include="../../Automatas/VerificadorTipos.cs" Link="Produccion/VerificadorTipos.cs" />
     <Compile Include="../../Automatas/OperadoresExpresion.cs" Link="Produccion/OperadoresExpresion.cs" />
     <Compile Include="../../Automatas/Cuadruplo.cs" Link="Produccion/Cuadruplo.cs" />
+    <Compile Include="../../Automatas/OptimizadorCodigoIntermedio.cs" Link="Produccion/OptimizadorCodigoIntermedio.cs" />
+    <Compile Include="../../Automatas/FlujoOptimizacion.cs" Link="Produccion/FlujoOptimizacion.cs" />
+    <Compile Include="../../Automatas/MirillaIntermedia.cs" Link="Produccion/MirillaIntermedia.cs" />
+    <Compile Include="../../Automatas/InvariantesDeCiclo.cs" Link="Produccion/InvariantesDeCiclo.cs" />
     <Compile Include="../../Automatas/ExpresionIntermedia.cs" Link="Produccion/ExpresionIntermedia.cs" />
     <Compile Include="../../Automatas/RepresentacionesIntermedias.cs" Link="Produccion/RepresentacionesIntermedias.cs" />
     <Compile Include="../../Automatas/GeneradorTriplos.cs" Link="Produccion/GeneradorTriplos.cs" />
