@@ -146,8 +146,7 @@ namespace Automatas
                         ((q.TipoResultado == "ENT" && (op == "+" || op == "-" || op == "*")) ||
                          (q.TipoResultado == "BOOL" && EvaluadorConstanteIntermedio.EsComparacion(op))))
                     {
-                        // Versiones leídas antes de escribir, incluso para t1 = t1 + ...
-                        expresion = (op, Version(a), Version(b));
+                       expresion = (op, Version(a), Version(b));
                         if (expresiones.TryGetValue(expresion.Value, out var previa) && Version(previa.Destino) == previa.Version)
                         {
                             op = "="; a = previa.Destino; b = null;

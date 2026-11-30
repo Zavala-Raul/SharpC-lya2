@@ -102,6 +102,7 @@
     <Compile Include="FlujoOptimizacion.cs" />
     <Compile Include="MirillaIntermedia.cs" />
     <Compile Include="InvariantesDeCiclo.cs" />
+    <Compile Include="CostoEjecucion.cs" />
     <Compile Include="ExpresionIntermedia.cs" />
     <Compile Include="RepresentacionesIntermedias.cs" />
     <Compile Include="GeneradorTriplos.cs" />

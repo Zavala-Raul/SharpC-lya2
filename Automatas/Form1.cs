@@ -1,7 +1,8 @@
-using ScintillaNET;
+﻿using ScintillaNET;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Globalization;
 using System.Linq;
 using System.Windows.Forms;
 
@@ -34,15 +35,17 @@ namespace Automatas
         private Dictionary<string, int> identificadoresLexicos = new Dictionary<string, int>();
 
         private readonly ComboBox selectorIntermedio = new ComboBox();
-        private readonly Label resumenOptimizacion = new Label();
-        private readonly DataGridView dgvOptimizacion = new DataGridView();
+        private readonly DataGridView dgvResumenCostos = new DataGridView();
+        private readonly DataGridView dgvDetalleCostos = new DataGridView();
         private ResultadoOptimizacion comparacionIntermedio;
         private ResultadoRepresentaciones vistasOriginal, vistasOptimizado;
+        private ReporteCostoEjecucion costoOriginal, costoOptimizado;
 
         public Form1()
         {
             InitializeComponent();
             InicializarComparacionIntermedio();
+            InicializarCostoEjecucion();
             foreach (DataGridView tabla in new[] { dgvTriplos, dgvNotaciones })
                 foreach (DataGridViewColumn columna in tabla.Columns)
                 {
@@ -142,18 +145,20 @@ namespace Automatas
             tablaFunciones.AddRange(verificador.TablaAmbitos.Funciones);
             erroresTipos.AddRange(verificador.Errores);
             if (erroresTipos.Count == 0)
-                MostrarCodigoIntermedio(new GeneradorCodigoIntermedio().Generar(verificador));
+                MostrarCodigoIntermedio(new GeneradorCodigoIntermedio().Generar(verificador),
+                    verificador.TablaAmbitos);
         }
 
-        private void LimpiarCodigoIntermedio(string estado)
+        private void LimpiarCodigoIntermedio()
         {
             comparacionIntermedio = null;
             vistasOriginal = vistasOptimizado = null;
+            costoOriginal = costoOptimizado = null;
             selectorIntermedio.SelectedIndex = 0;
             selectorIntermedio.Enabled = false;
-            resumenOptimizacion.Text = estado;
-            dgvOptimizacion.Rows.Clear();
             LimpiarVistasIntermedio();
+            dgvResumenCostos.Rows.Clear();
+            dgvDetalleCostos.Rows.Clear();
             dgvErroresGeneracion.Rows.Clear();
             dgvErroresGeneracion.Visible = false;
         }
@@ -167,9 +172,9 @@ namespace Automatas
             dgvNotaciones.Rows.Clear();
         }
 
-        private void MostrarCodigoIntermedio(ResultadoCodigoIntermedio resultado)
+        private void MostrarCodigoIntermedio(ResultadoCodigoIntermedio resultado, TablaAmbitos tabla)
         {
-            LimpiarCodigoIntermedio("");
+            LimpiarCodigoIntermedio();
             var original = ConstructorRepresentaciones.Construir(resultado);
             if (MostrarErroresGeneracion(original)) return;
             var comparacion = new OptimizadorCodigoIntermedio().Optimizar(resultado);
@@ -180,7 +185,7 @@ namespace Automatas
             vistasOriginal = original;
             vistasOptimizado = optimizado;
             selectorIntermedio.Enabled = true;
-            MostrarReporteOptimizacion();
+            MostrarCostoEjecucion(tabla);
             MostrarVersionIntermedio();
         }
 
@@ -197,58 +202,150 @@ namespace Automatas
         {
             var panel = new Panel { Dock = DockStyle.Fill, Padding = new Padding(4) };
             selectorIntermedio.Name = "selectorIntermedio";
+            selectorIntermedio.Font = new Font("Microsoft Sans Serif", 9.5F);
             selectorIntermedio.DropDownStyle = ComboBoxStyle.DropDownList;
             selectorIntermedio.Items.AddRange(new object[] { "Original", "Optimizado" });
             selectorIntermedio.SelectedIndex = 0;
             selectorIntermedio.Enabled = false;
             selectorIntermedio.Dock = DockStyle.Top;
             selectorIntermedio.SelectedIndexChanged += (sender, e) => MostrarVersionIntermedio();
-            resumenOptimizacion.Dock = DockStyle.Fill;
-            resumenOptimizacion.Text = "Analiza el código para comparar las dos versiones.";
-            panel.Controls.Add(resumenOptimizacion);
             panel.Controls.Add(selectorIntermedio);
             panelCodigoIntermedio.Controls.Add(panel);
             panel.BringToFront();
+        }
 
-            var pagina = new TabPage("Reporte de optimización");
-            dgvOptimizacion.Name = "dgvOptimizacion";
-            dgvOptimizacion.Dock = DockStyle.Fill;
-            dgvOptimizacion.ReadOnly = true;
-            dgvOptimizacion.AllowUserToAddRows = false;
-            dgvOptimizacion.AllowUserToDeleteRows = false;
-            dgvOptimizacion.RowHeadersVisible = false;
-            dgvOptimizacion.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
-            dgvOptimizacion.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells;
-            dgvOptimizacion.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
-            dgvOptimizacion.Columns.Add("linea", "Línea");
-            dgvOptimizacion.Columns[0].FillWeight = 25;
-            dgvOptimizacion.Columns.Add("reglas", "Reglas aplicadas");
-            dgvOptimizacion.Columns.Add("antes", "Original");
-            dgvOptimizacion.Columns.Add("despues", "Optimizado");
-            foreach (DataGridViewColumn columna in dgvOptimizacion.Columns)
-                columna.SortMode = DataGridViewColumnSortMode.NotSortable;
-            pagina.Controls.Add(dgvOptimizacion);
+        private void InicializarCostoEjecucion()
+        {
+            ConfigurarGrid(dgvResumenCostos, "Concepto", "Original", "Optimizado", "Resultado");
+            ConfigurarGrid(dgvDetalleCostos, "Concepto", "Región", "Bytes", "% memoria",
+                "Accesos", "Frecuencia", "Qué se toma en cuenta", "Costo", "% costo");
+            foreach (string oculta in new[] { "Región", "Bytes", "% memoria", "Accesos", "Frecuencia" })
+                dgvDetalleCostos.Columns[oculta].Visible = false;
+            dgvDetalleCostos.Columns["Concepto"].FillWeight = 26;
+            dgvDetalleCostos.Columns["Qué se toma en cuenta"].FillWeight = 46;
+            dgvDetalleCostos.Columns["Costo"].FillWeight = 14;
+            dgvDetalleCostos.Columns["% costo"].FillWeight = 14;
+
+            var resumen = new Panel { Dock = DockStyle.Top, Height = 156, Padding = new Padding(4) };
+            var detalle = new Panel { Dock = DockStyle.Fill, Padding = new Padding(4) };
+            resumen.Controls.Add(dgvResumenCostos);
+            detalle.Controls.Add(dgvDetalleCostos);
+            var pagina = new TabPage("Costo de ejecución") { UseVisualStyleBackColor = true };
+            pagina.Controls.Add(detalle);
+            pagina.Controls.Add(resumen);
             tabVistasIntermedio.TabPages.Add(pagina);
         }
 
-        private void MostrarReporteOptimizacion()
+        private static void ConfigurarGrid(DataGridView grid, params string[] columnas)
         {
-            var comparacion = comparacionIntermedio;
-            var a = new MetricasCodigoIntermedio(comparacion.Original, vistasOriginal);
-            var b = new MetricasCodigoIntermedio(comparacion.Optimizado, vistasOptimizado);
-            resumenOptimizacion.Text = $"Costo estático (Original → Optimizado): cuádruplos {a.Cuadruplos} → {b.Cuadruplos}, " +
-                $"operaciones {a.Operaciones} → {b.Operaciones}, temporales {a.Temporales} → {b.Temporales}.\n" +
-                $"Código P: instrucciones {a.InstruccionesP} → {b.InstruccionesP}, cargas {a.Cargas} → {b.Cargas}, " +
-                $"almacenamientos {a.Almacenamientos} → {b.Almacenamientos}, altura máxima {a.AlturaMaxima} → {b.AlturaMaxima}.";
-            var formato = new FormateadorCodigoIntermedio(comparacion.Original.Instrucciones);
-            if (comparacion.Cambios.Count == 0) dgvOptimizacion.Rows.Add("—", "Sin cambios", "—", "—");
-            foreach (var cambio in comparacion.Cambios)
+            grid.Name = grid.GetHashCode().ToString(CultureInfo.InvariantCulture);
+            grid.Dock = DockStyle.Fill;
+            grid.BackgroundColor = Color.White;
+            grid.Font = new Font("Consolas", 9.5F);
+            grid.ReadOnly = true;
+            grid.AllowUserToAddRows = false;
+            grid.AllowUserToDeleteRows = false;
+            grid.RowHeadersVisible = false;
+            grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            grid.ColumnHeadersHeight = 28;
+            grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
+            grid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells;
+            grid.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
+            foreach (string columna in columnas)
             {
-                dgvOptimizacion.Rows.Add(cambio.Antes.Linea, string.Join("; ", cambio.Reglas),
-                    formato.Instruccion(cambio.Antes),
-                    cambio.Despues == null ? "Eliminado" : formato.Instruccion(cambio.Despues));
+                grid.Columns.Add(columna, columna);
+                grid.Columns[grid.Columns.Count - 1].SortMode = DataGridViewColumnSortMode.NotSortable;
             }
         }
+
+        private void MostrarCostoEjecucion(TablaAmbitos tabla)
+        {
+            costoOriginal = CalculadorCostoEjecucion.Calcular(comparacionIntermedio.Original, vistasOriginal, tabla);
+            costoOptimizado = CalculadorCostoEjecucion.Calcular(comparacionIntermedio.Optimizado, vistasOptimizado, tabla);
+            dgvResumenCostos.Rows.Clear();
+            double ahorro = costoOriginal.CostoTotal == 0
+                ? 0 : 100 * (costoOriginal.CostoTotal - costoOptimizado.CostoTotal) / costoOriginal.CostoTotal;
+            int filaTotal = dgvResumenCostos.Rows.Add("Costo total (unidades)", Numero(costoOriginal.CostoTotal),
+                Numero(costoOptimizado.CostoTotal), Porcentaje(ahorro) + " de ahorro");
+            dgvResumenCostos.Rows[filaTotal].DefaultCellStyle.Font = new Font("Consolas", 9.5F, FontStyle.Bold);
+            dgvResumenCostos.Rows.Add("Accesos a variables", costoOriginal.AccesosMemoria.ToString(),
+                costoOptimizado.AccesosMemoria.ToString(), "load/store");
+            dgvResumenCostos.Rows.Add("Ciclos detectados", costoOriginal.Ciclos.Count.ToString(),
+                costoOptimizado.Ciclos.Count.ToString(), "iteraciones en el detalle");
+            dgvResumenCostos.Rows.Add("Bytes declarados", costoOriginal.BytesVariables.ToString(),
+                costoOptimizado.BytesVariables.ToString(), "variables del programa");
+  
+        }
+
+        private void MostrarDetalleCostos()
+        {
+            if (costoOriginal == null || costoOptimizado == null) return;
+            var costo = selectorIntermedio.SelectedIndex == 1 ? costoOptimizado : costoOriginal;
+            dgvDetalleCostos.Rows.Clear();
+            int accesosVars = costo.Variables.Sum(v => v.Accesos);
+            long ejecVars = costo.Variables.Sum(v => v.Ejecuciones);
+            double costoVars = costo.Variables.Sum(v => v.Costo);
+            double pctVars = costo.Variables.Sum(v => v.PorcentajeCosto);
+            if (accesosVars > 0)
+            {
+                string ejec = ejecVars == accesosVars
+                    ? "" : " · " + ejecVars.ToString(CultureInfo.InvariantCulture) + " ejec.";
+                string detalleVars = accesosVars + " load/store de variables (1 + bytes)" + ejec;
+                dgvDetalleCostos.Rows.Add("Variables", "—", costo.BytesVariables.ToString(),
+                    Porcentaje(costo.BytesVariables == 0 ? 0 : 100), accesosVars.ToString(),
+                    ejecVars.ToString(CultureInfo.InvariantCulture), detalleVars,
+                    Numero(costoVars), Porcentaje(pctVars));
+            }
+            foreach (var rubro in costo.Desglose)
+            {
+                dgvDetalleCostos.Rows.Add(rubro.Nombre, "—", "—", "—",
+                    rubro.Instrucciones.ToString(), rubro.Ejecuciones.ToString(CultureInfo.InvariantCulture),
+                    DescripcionRubro(rubro), Numero(rubro.Costo), Porcentaje(rubro.PorcentajeCosto));
+            }
+            foreach (var ciclo in costo.Ciclos)
+            {
+                string iteraciones = ciclo.Iteraciones.HasValue
+                    ? ciclo.Iteraciones.Value.ToString(CultureInfo.InvariantCulture) : "N/D";
+                string detalle = ciclo.Certero
+                    ? iteraciones + " vueltas (" + ciclo.Observacion + ")"
+                    : "Vueltas N/D (" + ciclo.Observacion + ")";
+                dgvDetalleCostos.Rows.Add("Ciclo " + ciclo.Etiqueta + " (" + ciclo.Tipo + ")",
+                    "—", "—", "—", "—", iteraciones, detalle, "—", ciclo.Certero ? "Incluido" : "N/D");
+            }
+            int filaFinal = dgvDetalleCostos.Rows.Add("Total", "—", costo.BytesVariables.ToString(),
+                Porcentaje(costo.BytesVariables == 0 ? 0 : 100), costo.AccesosMemoria.ToString(), "—",
+                Estado(costo), Numero(costo.CostoTotal), Porcentaje(costo.CostoTotal == 0 ? 0 : 100));
+            dgvDetalleCostos.Rows[filaFinal].DefaultCellStyle.Font = new Font("Consolas", 9.5F, FontStyle.Bold);
+        }
+
+        private static string DescripcionRubro(RubroCosto rubro)
+        {
+            string ejec = rubro.Ejecuciones == rubro.Instrucciones
+                ? "" : " · " + rubro.Ejecuciones.ToString(CultureInfo.InvariantCulture) + " ejec.";
+            string ops = string.Join(", ", rubro.Operaciones);
+            switch (rubro.Nombre)
+            {
+                case "Temporales":
+                    return rubro.Instrucciones + " load/store de temporales (1 + bytes)" + ejec;
+                case "Constantes":
+                    return rubro.Instrucciones + " load de literales (1 + bytes)" + ejec;
+                case "Operaciones":
+                    return rubro.Instrucciones + " instrucciones (" + ops + ")" + ejec;
+                case "Saltos":
+                    return rubro.Instrucciones + " saltos (" + ops + ")" + ejec;
+                case "Llamadas y pila":
+                    return rubro.Instrucciones + " instrucciones de pila (" + ops + ")" + ejec;
+                default:
+                    return rubro.Instrucciones + " servicio(s) (" + ops + ")" + ejec;
+            }
+        }
+
+        private static string Numero(double valor) => valor.ToString("0.00", CultureInfo.InvariantCulture);
+
+        private static string Porcentaje(double valor) => Numero(valor) + "%";
+
+        private static string Estado(ReporteCostoEjecucion costo) =>
+            costo.HayDatosInciertos ? "Con datos inciertos" : "Estimación cerrada";
 
         private void MostrarVersionIntermedio()
         {
@@ -286,6 +383,7 @@ namespace Automatas
                     (n.Origen.FuncionContenedora == null ? "" : " / " + n.Origen.FuncionContenedora.Nombre);
                 dgvNotaciones.Rows.Add(contexto, n.Infija, n.Prefija, n.Postfija);
             }
+            MostrarDetalleCostos();
         }
 
         private void btnGenerarCuadruplos_Click(object sender, EventArgs e)
@@ -348,7 +446,7 @@ namespace Automatas
 
         private void scintilla1_TextChanged(object sender, EventArgs e)
         {
-            LimpiarCodigoIntermedio("El código fuente cambió. Analiza de nuevo para generar cuádruplos.");
+            LimpiarCodigoIntermedio();
             scintilla1.StartStyling(0);
             scintilla1.SetStyling(scintilla1.TextLength, 0);
 
@@ -526,7 +624,7 @@ namespace Automatas
 
         private void btnEjecutar_Click(object sender, EventArgs e)
         {
-            LimpiarCodigoIntermedio("No se generaron cuádruplos. Revisa el código y los errores en la pestaña Análisis.");
+            LimpiarCodigoIntermedio();
             tokensGlobales.Clear();
             tokensTokens2.Clear();
             listaErrores.Clear();
@@ -717,6 +815,11 @@ namespace Automatas
         }
 
         private void Form1_Load(object sender, EventArgs e)
+        {
+
+        }
+
+        private void panelCodigoIntermedio_Paint(object sender, PaintEventArgs e)
         {
 
         }

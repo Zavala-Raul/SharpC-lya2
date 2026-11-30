@@ -23,7 +23,7 @@ INI {
 | `vR = 2 + t1` | `vR = 14` |
 | `IMP(vR)` | `IMP(vR)` |
 
-En **Código intermedio**, pulsa **Analizar y generar** y cambia el selector de **Original** a **Optimizado**. La pestaña **Reporte de optimización** señala la línea y muestra el antes y después de cada cambio. **Notaciones** sigue mostrando cómo escribiste la expresión: `vR = (2 + (3 * 4))`.
+En **Código intermedio**, pulsa **Analizar y generar** y cambia el selector de **Original** a **Optimizado**. El resumen y el detalle de la pestaña **Costo de ejecución** muestran el impacto dinámico estimado de cada versión. **Notaciones** sigue mostrando cómo escribiste la expresión: `vR = (2 + (3 * 4))`.
 
 La clave es saber cuándo puedes confiar en un dato. Después de `LEER(vR)`, el compilador ya no puede asumir que `vR` vale 14. El valor entonces depende de lo que alguien introduzca al ejecutar el programa.
 
@@ -76,11 +76,13 @@ Form1.MostrarCodigoIntermedio(resultado)
 │   ├── InvariantesDeCiclo.Mover(): reordena cálculos en la entrada de ciclos naturales
 │   └── Devuelve original, optimizado y cambios en orden del IR
 ├── ConstructorRepresentaciones.Construir(optimizado): prepara las otras vistas
-├── MostrarReporteOptimizacion(): llena el reporte y el resumen estático
-└── MostrarVersionIntermedio(): llena las vistas del selector
+├── CalculadorCostoEjecucion.Calcular(): estima memoria y trabajo de ambas versiones
+├── MostrarCostoEjecucion(tabla): llena el resumen comparativo
+├── MostrarVersionIntermedio(): llena las vistas del selector
+└── MostrarDetalleCostos(): llena el porcentaje por variable de la versión elegida
 ```
 
-Al editar o volver a analizar, `LimpiarCodigoIntermedio()` invalida las versiones guardadas, borra el reporte y desactiva el selector. Un diagnóstico de generación o conversión impide publicar la comparación.
+Al editar o volver a analizar, `LimpiarCodigoIntermedio()` invalida las versiones guardadas, vacía el resumen y el detalle de costos y desactiva el selector. Un diagnóstico de generación o conversión impide publicar la comparación.
 
 ### Invariantes que importan al cambiarlo
 
@@ -89,7 +91,7 @@ Al editar o volver a analizar, `LimpiarCodigoIntermedio()` invalida las versione
 - **Cruces entre bloques:** el CFG parte del inicio de `INI` y de cada función como raíces independientes. El análisis hacia adelante intersecta constantes por tipo y valor; el análisis hacia atrás une usos de todos los sucesores. Así se puede conservar una captura dinámica usada después de una llamada.
 - **Delegadas:** el patrón exige reenviar parámetros en orden y retornar el resultado sin conversiones; el destino debe tener el mismo padre léxico. No redirige cadenas cíclicas. Se eliminan únicamente los cuerpos intermediarios redirigidos.
 - **Ciclos:** una arista que vuelve a un bloque que domina a su origen identifica un ciclo natural. Se requiere una entrada externa exclusiva a su cabecera y que los operandos estén definidos antes de entrar. Los candidatos son temporales de definición única con usos dominados por el cálculo original. Se mueven comparaciones `ENT` y operaciones enteras demostrablemente seguras (`x - x`, multiplicación por cero y divisiones por literales distintos de `0` y `-1`). Si hay llamadas dentro del ciclo, se descartan candidatos que lean variables.
-- **Metadatos:** una reescritura conserva destino, tipo de resultado, posición, línea y función. Las dos versiones comparten los mismos árboles de expresión fuente; el reporte registra el cambio final y las reglas que lo produjeron.
+- **Metadatos:** una reescritura conserva destino, tipo de resultado, posición, línea y función. Las dos versiones comparten los mismos árboles de expresión fuente; la comparación conserva el cambio final y las reglas que lo produjeron.
 
 ### Dónde tocar y cómo comprobarlo
 
@@ -100,7 +102,9 @@ Al editar o volver a analizar, `LimpiarCodigoIntermedio()` invalida las versione
 | [`MirillaIntermedia.cs`](../Automatas/MirillaIntermedia.cs) | Delegadas, saltos y eliminación de instrucciones inalcanzables. |
 | [`InvariantesDeCiclo.cs`](../Automatas/InvariantesDeCiclo.cs) | Dominadores, ciclos naturales y movimiento seguro a la entrada. |
 | [`RepresentacionesIntermedias.cs`](../Automatas/RepresentacionesIntermedias.cs) | Construcción de vistas y métricas de cada versión. |
-| [`Form1.cs`](../Automatas/Form1.cs) | Selector, publicación y limpieza de ambas versiones. |
+| [`CostoEjecucion.cs`](../Automatas/CostoEjecucion.cs) | Pesos P, bytes por símbolo, multiplicadores de ciclo y porcentajes. |
+| [`Form1.cs`](../Automatas/Form1.cs) | Selector, costos, publicación y limpieza de ambas versiones. |
 | [`PruebasOptimizacion.cs`](../tests/Automatas.Pruebas/PruebasOptimizacion.cs) | Equivalencia, cambios esperados, casos excluidos y métricas. |
+| [`PruebasCostoEjecucion.cs`](../tests/Automatas.Pruebas/PruebasCostoEjecucion.cs) | Porcentajes por variable, ciclos constantes, anidamiento y datos inciertos. |
 
 Ejecuta `dotnet run --project tests/Automatas.Pruebas/Automatas.Pruebas.csproj`. El oráculo de pruebas compara ambas versiones en casos de recursión, funciones anidadas, capturas, homónimos y ciclos. Consulta también el [contrato y plan de Unidad 3](plan-optimizacion.md).

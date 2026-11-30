@@ -15,7 +15,7 @@ Las referencias `L38`, por ejemplo, significan **línea 38 del archivo C# indica
 1. Reemplaza el contenido del editor por **un solo ejemplo completo**, incluido `INI`.
 2. Pulsa **Analizar y generar** en **Código intermedio**.
 3. Observa **Original** y después **Optimizado** en Tres direcciones y Cuádruplos.
-4. Abre **Reporte de optimización** y busca las reglas indicadas.
+4. Abre **Costo de ejecución** para comparar memoria, trabajo estimado y porcentajes por variable.
 5. Para explicar el ahorro, abre Código P y el resumen de costos.
 
 SharpC genera representaciones; **no ejecuta `IMP` ni solicita datos para `LEER`**. Cuando se indica una salida, es el comportamiento que tendría el programa si se ejecutara. Los ejemplos con `LEER` sirven para que el optimizador trate ese dato como desconocido.
@@ -261,8 +261,9 @@ btnGenerarCuadruplos_Click(sender, e)
         ├── OptimizadorCodigoIntermedio.Optimizar(resultado)
         │   └── devuelve ResultadoOptimizacion
         ├── ConstructorRepresentaciones.Construir(comparacion.Optimizado)
-        ├── MostrarReporteOptimizacion()
-        └── MostrarVersionIntermedio()
+        ├── MostrarCostoEjecucion(tabla)
+        ├── MostrarVersionIntermedio()
+        └── MostrarDetalleCostos()
 ```
 
 | Archivo y líneas | Qué recibe, hace y entrega |
@@ -283,7 +284,7 @@ btnGenerarCuadruplos_Click(sender, e)
 | `Form1.cs`, L175 | **Entrada exacta del optimizador:** recibe el `resultado` con los cuádruplos originales, no texto del editor. Guarda el retorno en `comparacion`. |
 | `Form1.cs`, L176–177 | Convierte los cuádruplos optimizados en las representaciones visuales; verifica diagnósticos. |
 | `Form1.cs`, L179–181 | Guarda las dos versiones y sus vistas en campos del formulario. |
-| `Form1.cs`, L182–184 | Habilita el selector, llena el reporte y muestra la versión elegida. Devuelve `void`; su efecto está en los campos y controles. |
+| `Form1.cs`, `MostrarCodigoIntermedio` | Habilita el selector, calcula y muestra los costos, y muestra la versión elegida. Devuelve `void`; su efecto está en los campos y controles. |
 
 #### Los objetos que viajan entre métodos
 
@@ -753,17 +754,18 @@ Abre [`RepresentacionesIntermedias.cs`](../Automatas/RepresentacionesIntermedias
 | Representaciones, L81 | `FormateadorNotaciones.Generar(resultado)` usa las expresiones fuente conservadas, por eso Notaciones no cambia a expresiones optimizadas. |
 | Representaciones, L82 | Devuelve `ResultadoRepresentaciones` al formulario, que lo guarda en `vistasOriginal` o `vistasOptimizado`. |
 | Representaciones, L84–87 | Ante error de representación devuelve listas vacías y el diagnóstico; el formulario detiene la publicación. |
-| `Form1`, L234–238 | `MostrarReporteOptimizacion()` no recibe argumentos: usa el campo `comparacionIntermedio` y crea métricas para ambas versiones. |
+| `CostoEjecucion.cs`, `CalculadorCostoEjecucion.Calcular()` | Recibe IR, vistas y tabla de ámbitos; devuelve costos original y optimizado. |
+| `CostoEjecucion.cs`, `CostoP()` | Pondera cada instrucción P; `load` y `store` incluyen los bytes transferidos. |
+| `CostoEjecucion.cs`, `Ciclos()` | Busca saltos que vuelven a una etiqueta dominadora y estima iteraciones de `POR`, `MIENT` y `REPT` cuando son constantes. |
 | Representaciones, L118 | Cuenta cuádruplos de la versión recibida. |
 | Representaciones, L119 | Cuenta operadores binarios y negaciones. |
 | Representaciones, L120–121 | Cuenta objetos temporales distintos que aparecen en destinos o fuentes. |
 | Representaciones, L122 | Cuenta instrucciones P, incluidas las directivas/etiquetas que emitió el conversor. |
 | Representaciones, L123–129 | Empieza en altura cero, cuenta `load`/`store`, suma `CambioPila` y conserva la altura máxima de evaluación. |
-| `Form1`, L239–242 | Construye el resumen de costo estático mostrado arriba de las vistas. |
-| `Form1`, L243 | Crea un formateador con los nombres del original para conservar la identificación de homónimos. |
-| `Form1`, L244 | Si no hay cambios, agrega `Sin cambios` al reporte. |
-| `Form1`, L245–249 | Por cada cambio muestra línea fuente, reglas, instrucción original y reemplazo o `Eliminado`. |
-| `Form1`, L205 | Cambiar el selector dispara `MostrarVersionIntermedio()`. No vuelve a ejecutar el optimizador. |
+| `Form1`, `MostrarCostoEjecucion(tabla)` | Construye el resumen dinámico de la pestaña **Costo de ejecución** para ambas versiones. |
+| `Form1`, `MostrarDetalleCostos()` | Muestra el porcentaje de memoria y de trabajo por variable de la versión elegida. |
+| `Form1`, `MostrarVersionIntermedio()` | Crea un formateador con los nombres del original para conservar la identificación de homónimos. |
+| `Form1`, selector | Cambiar de Original a Optimizado solo elige la versión guardada; no vuelve a ejecutar el optimizador. |
 | `Form1`, L255 | Si no hay comparación disponible, no llena vistas. |
 | `Form1`, L256–258 | Elige el IR y las representaciones según Original/Optimizado. |
 | `Form1`, L259 | Limpia las filas de la vista anterior. |
@@ -772,7 +774,7 @@ Abre [`RepresentacionesIntermedias.cs`](../Automatas/RepresentacionesIntermedias
 | `Form1`, L276–281 | Llena los triplos convertidos. |
 | `Form1`, L283–287 | Llena Notaciones desde los árboles fuente de esa versión, que son los mismos en ambas. |
 
-**Caso especial de E7:** el reporte puede mostrar el mismo texto en Original y Optimizado para la división. La optimización consiste en su **posición**, indicada por `Ciclo: ...`; se comprueba en Tres direcciones o Cuádruplos. El reporte de costos no estima automáticamente el número de iteraciones ni el ahorro dinámico de tiempo.
+**Caso especial de E7:** la comparación puede mostrar el mismo texto en Original y Optimizado para la división. La optimización consiste en su **posición**, indicada por `Ciclo: ...`; se comprueba en Tres direcciones o Cuádruplos. **Costo de ejecución** estima iteraciones solo cuando los límites son constantes; en E7 el límite depende del argumento de la llamada, por eso la fila queda como `N/D` y no simula un ahorro de tiempo.
 
 ## 3. Tomar las riendas y depurar
 

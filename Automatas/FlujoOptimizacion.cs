@@ -108,7 +108,6 @@ namespace Automatas
                 var clave = Ubicacion(o);
                 return clave != null && estado.TryGetValue(clave, out var v) ? v : o;
             }
-            // Las llamadas pueden modificar variables visibles, pero no los temporales de este marco.
             if (q.Operacion == "LLAMAR")
                 foreach (var clave in estado.Keys.OfType<Simbolo>().ToList()) estado.Remove(clave);
             var destino = Ubicacion(q.Destino);
