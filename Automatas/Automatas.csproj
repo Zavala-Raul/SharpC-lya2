@@ -103,6 +103,8 @@
     <Compile Include="MirillaIntermedia.cs" />
     <Compile Include="InvariantesDeCiclo.cs" />
     <Compile Include="CostoEjecucion.cs" />
+    <Compile Include="GeneradorEnsambladorX64.cs" />
+    <Compile Include="CompiladorNativoX64.cs" />
     <Compile Include="ExpresionIntermedia.cs" />
     <Compile Include="RepresentacionesIntermedias.cs" />
     <Compile Include="GeneradorTriplos.cs" />

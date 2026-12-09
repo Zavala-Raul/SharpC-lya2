@@ -37,15 +37,21 @@ namespace Automatas
         private readonly ComboBox selectorIntermedio = new ComboBox();
         private readonly DataGridView dgvResumenCostos = new DataGridView();
         private readonly DataGridView dgvDetalleCostos = new DataGridView();
+        private readonly TextBox txtEnsamblador = new TextBox();
+        private readonly TextBox txtSalidaCompilacion = new TextBox();
+        private readonly Button btnCompilarEjecutar = new Button();
+        private TabPage tabVistaEnsamblador;
         private ResultadoOptimizacion comparacionIntermedio;
         private ResultadoRepresentaciones vistasOriginal, vistasOptimizado;
         private ReporteCostoEjecucion costoOriginal, costoOptimizado;
+        private string codigoAsm;
 
         public Form1()
         {
             InitializeComponent();
             InicializarComparacionIntermedio();
             InicializarCostoEjecucion();
+            InicializarCodigoObjeto();
             foreach (DataGridView tabla in new[] { dgvTriplos, dgvNotaciones })
                 foreach (DataGridViewColumn columna in tabla.Columns)
                 {
@@ -154,6 +160,9 @@ namespace Automatas
             comparacionIntermedio = null;
             vistasOriginal = vistasOptimizado = null;
             costoOriginal = costoOptimizado = null;
+            codigoAsm = null;
+            btnCompilarEjecutar.Enabled = false;
+            txtSalidaCompilacion.Clear();
             selectorIntermedio.SelectedIndex = 0;
             selectorIntermedio.Enabled = false;
             LimpiarVistasIntermedio();
@@ -170,6 +179,7 @@ namespace Automatas
             dgvTriplos.Rows.Clear();
             txtCodigoP.Clear();
             dgvNotaciones.Rows.Clear();
+            txtEnsamblador.Clear();
         }
 
         private void MostrarCodigoIntermedio(ResultadoCodigoIntermedio resultado, TablaAmbitos tabla)
@@ -181,9 +191,16 @@ namespace Automatas
             var optimizado = ConstructorRepresentaciones.Construir(comparacion.Optimizado);
             if (MostrarErroresGeneracion(optimizado)) return;
 
+            var generadorAsm = new GeneradorEnsambladorX64();
+            var resAsm = generadorAsm.Generar(comparacion.Optimizado.Instrucciones, tabla);
+
             comparacionIntermedio = comparacion;
             vistasOriginal = original;
             vistasOptimizado = optimizado;
+            codigoAsm = resAsm.Exitoso
+                ? resAsm.CodigoAsm
+                : "; " + string.Join("\r\n; ", resAsm.Errores.Select(e => e.Mensaje));
+            btnCompilarEjecutar.Enabled = resAsm.Exitoso;
             selectorIntermedio.Enabled = true;
             MostrarCostoEjecucion(tabla);
             MostrarVersionIntermedio();
@@ -234,6 +251,63 @@ namespace Automatas
             pagina.Controls.Add(detalle);
             pagina.Controls.Add(resumen);
             tabVistasIntermedio.TabPages.Add(pagina);
+        }
+
+        private void InicializarCodigoObjeto()
+        {
+            txtEnsamblador.Multiline = true;
+            txtEnsamblador.ReadOnly = true;
+            txtEnsamblador.ScrollBars = ScrollBars.Both;
+            txtEnsamblador.WordWrap = false;
+            txtEnsamblador.BackColor = Color.White;
+            txtEnsamblador.Font = new Font("Consolas", 10F);
+            txtEnsamblador.Dock = DockStyle.Fill;
+
+            txtSalidaCompilacion.Multiline = true;
+            txtSalidaCompilacion.ReadOnly = true;
+            txtSalidaCompilacion.ScrollBars = ScrollBars.Vertical;
+            txtSalidaCompilacion.BackColor = Color.FromArgb(245, 247, 250);
+            txtSalidaCompilacion.Font = new Font("Consolas", 9F);
+            txtSalidaCompilacion.Dock = DockStyle.Bottom;
+            txtSalidaCompilacion.Height = 96;
+
+            tabVistaEnsamblador = new TabPage("Ensamblador (x86-64)") { UseVisualStyleBackColor = true };
+            tabVistaEnsamblador.Controls.Add(txtEnsamblador);
+            tabVistaEnsamblador.Controls.Add(txtSalidaCompilacion);
+            tabVistasIntermedio.TabPages.Add(tabVistaEnsamblador);
+
+            btnCompilarEjecutar.Name = "btnCompilarEjecutar";
+            btnCompilarEjecutar.Text = "Compilar y ejecutar (.exe)";
+            btnCompilarEjecutar.Dock = DockStyle.Right;
+            btnCompilarEjecutar.Width = 175;
+            btnCompilarEjecutar.UseVisualStyleBackColor = true;
+            btnCompilarEjecutar.Enabled = false;
+            btnCompilarEjecutar.Click += btnCompilarEjecutar_Click;
+
+            panelCodigoIntermedio.Controls.Add(btnCompilarEjecutar);
+            panelCodigoIntermedio.Controls.SetChildIndex(
+                panelCodigoIntermedio.Controls.Cast<Control>().First(c => c.Dock == DockStyle.Fill), 0);
+        }
+
+        private void btnCompilarEjecutar_Click(object sender, EventArgs e)
+        {
+            if (comparacionIntermedio == null || string.IsNullOrEmpty(codigoAsm)) return;
+            var resultado = CompiladorNativoX64.Compilar(codigoAsm);
+            if (!resultado.Exitoso)
+            {
+                txtSalidaCompilacion.Text = resultado.MensajeError;
+                if (tabVistaEnsamblador != null) tabVistasIntermedio.SelectedTab = tabVistaEnsamblador;
+                MessageBox.Show(resultado.MensajeError, "Error de compilación nativa",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            txtSalidaCompilacion.Text =
+                "Compilación x86-64 completada:\r\n" +
+                "  ASM: " + resultado.RutaAsm + "\r\n" +
+                "  OBJ: " + resultado.RutaObj + "\r\n" +
+                "  EXE: " + resultado.RutaExe;
+            CompiladorNativoX64.EjecutarEnConsola(resultado.RutaExe);
         }
 
         private static void ConfigurarGrid(DataGridView grid, params string[] columnas)
@@ -360,6 +434,7 @@ namespace Automatas
             string codigoP = ConstructorRepresentaciones.TextoP(vistas.CodigoP, formato);
             txtCodigoIntermedio.Text = codigo;
             txtCodigoP.Text = codigoP;
+            txtEnsamblador.Text = codigoAsm ?? "";
             foreach (var q in resultado.Instrucciones)
             {
                 int fila = dgvCuadruplos.Rows.Add(formato.Operando(q.Destino), formato.Operando(q.Fuente1),
